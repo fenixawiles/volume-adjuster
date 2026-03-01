@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inconvenient Volume Control</title>
+    <style>
+        :root {
+            --bg-1: #f4efe2;
+            --bg-2: #d8c9a7;
+            --panel: rgba(38, 30, 18, 0.9);
+            --panel-edge: rgba(255, 245, 220, 0.12);
+            --text: #fff4d8;
+            --muted: #c5b48b;
+            --accent: #f78c1f;
+            --danger: #ff4b4b;
+            --good: #87d37c;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            font-family: "Courier New", Courier, monospace;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 20% 20%, rgba(255, 204, 102, 0.35), transparent 30%),
+                radial-gradient(circle at 80% 10%, rgba(247, 140, 31, 0.28), transparent 28%),
+                radial-gradient(circle at 70% 80%, rgba(85, 56, 12, 0.32), transparent 35%),
+                linear-gradient(135deg, var(--bg-1), var(--bg-2));
+            overflow: hidden;
+        }
+
+        .panel {
+            position: relative;
+            width: min(920px, 100%);
+            min-height: 620px;
+            border: 2px solid rgba(70, 49, 18, 0.45);
+            border-radius: 28px;
+            background:
+                linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 28%),
+                linear-gradient(145deg, rgba(60, 41, 17, 0.95), rgba(25, 19, 12, 0.97));
+            box-shadow:
+                0 30px 80px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 245, 220, 0.18);
+            padding: 28px;
+            overflow: hidden;
+        }
+
+        .noise {
+            position: absolute;
+            inset: 0;
+            opacity: 0.08;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px);
+            background-size: 7px 7px, 11px 11px;
+            mix-blend-mode: screen;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2rem, 4vw, 4.5rem);
+            line-height: 0.95;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            max-width: 560px;
+        }
+
+        .lede {
+            margin: 14px 0 0;
+            max-width: 640px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            margin-top: 28px;
+        }
+
+        .module {
+            border: 1px solid var(--panel-edge);
+            border-radius: 22px;
+            background: rgba(255, 248, 222, 0.04);
+            padding: 20px;
+            position: relative;
+            min-height: 420px;
+        }
+
+        .meter-label,
+        .rules h2 {
+            margin: 0 0 14px;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.16em;
+            color: var(--muted);
+        }
+
+        .volume-readout {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+        }
+
+        .volume-value {
+            font-size: clamp(4rem, 10vw, 8rem);
+            font-weight: 700;
+            line-height: 0.9;
+        }
+
+        .volume-suffix {
+            font-size: 1.3rem;
+            color: var(--muted);
+        }
+
+        .meter {
+            position: relative;
+            height: 22px;
+            margin-top: 18px;
+            border-radius: 999px;
+            background: rgba(255, 244, 214, 0.08);
+            border: 1px solid rgba(255, 245, 220, 0.08);
+            overflow: hidden;
+        }
+
+        .meter-fill {
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: 50%;
+            border-radius: inherit;
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.2) 0 10px,
+                    rgba(247, 140, 31, 0.9) 10px 20px
+                );
+            box-shadow: 0 0 20px rgba(247, 140, 31, 0.45);
+            transition: width 120ms linear;
+        }
+
+        .status-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .status-card {
+            border-radius: 16px;
+            padding: 12px;
+            border: 1px solid var(--panel-edge);
+            background: rgba(255, 248, 222, 0.03);
+        }
+
+        .status-k {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .status-v {
+            font-size: 1rem;
+            line-height: 1.3;
+        }
+
+        .arena {
+            position: relative;
+            margin-top: 22px;
+            min-height: 220px;
+            border-radius: 22px;
+            border: 1px dashed rgba(255, 245, 220, 0.15);
+            background:
+                radial-gradient(circle at 50% 50%, rgba(247, 140, 31, 0.06), transparent 40%),
+                rgba(255, 255, 255, 0.02);
+        }
+
+        .knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 112px;
+            height: 112px;
+            margin-left: -56px;
+            margin-top: -56px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 245, 220, 0.18);
+            background:
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.2), transparent 24%),
+                radial-gradient(circle at 65% 70%, rgba(247, 140, 31, 0.35), transparent 28%),
+                linear-gradient(180deg, #564021, #251a0c);
+            box-shadow:
+                inset 0 2px 4px rgba(255, 255, 255, 0.1),
+                0 18px 30px rgba(0, 0, 0, 0.25);
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: transform 120ms ease;
+        }
+
+        .knob:active,
+        .knob.armed {
+            cursor: grabbing;
+            transform: scale(1.03);
+        }
+
+        .knob::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 13px;
+            width: 7px;
+            height: 30px;
+            margin-left: -3.5px;
+            border-radius: 999px;
+            background: var(--text);
+            opacity: 0.8;
+            transform-origin: 50% 43px;
+            transform: rotate(var(--needle-rotation, 0deg));
+            transition: transform 120ms ease;
+        }
+
+        .knob-caption {
+            position: absolute;
+            left: 50%;
+            bottom: 12px;
+            transform: translateX(-50%);
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            color: rgba(255, 244, 216, 0.75);
+        }
+
+        .panic {
+            margin-top: 18px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: 1px solid rgba(255, 245, 220, 0.14);
+            background: rgba(255, 248, 222, 0.05);
+            color: var(--text);
+            padding: 12px 16px;
+            border-radius: 999px;
+            font: inherit;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform 120ms ease, background 120ms ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            background: rgba(255, 248, 222, 0.1);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn.emergency {
+            border-color: rgba(255, 75, 75, 0.35);
+            color: #ffd9d9;
+        }
+
+        .tiny-switch {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            right: 16px;
+            bottom: 16px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 245, 220, 0.15);
+            background: rgba(255, 248, 222, 0.08);
+            cursor: pointer;
+        }
+
+        .tiny-switch::after {
+            content: "!";
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: var(--danger);
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .rules {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .rule-list {
+            margin: 0;
+            padding-left: 18px;
+            line-height: 1.7;
+            color: var(--muted);
+        }
+
+        .countdown {
+            margin-top: auto;
+            padding: 18px;
+            border-radius: 18px;
+            background: rgba(255, 248, 222, 0.04);
+            border: 1px solid var(--panel-edge);
+        }
+
+        .countdown-k {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: var(--muted);
+        }
+
+        .countdown-v {
+            margin-top: 6px;
+            font-size: 2.8rem;
+            line-height: 1;
+        }
+
+        .hint-bar {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255, 248, 222, 0.06);
+            border: 1px solid rgba(255, 245, 220, 0.08);
+            color: #fddc9a;
+            min-height: 50px;
+            line-height: 1.4;
+        }
+
+        .toast {
+            position: absolute;
+            right: 24px;
+            top: 24px;
+            max-width: 280px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(255, 75, 75, 0.14);
+            border: 1px solid rgba(255, 75, 75, 0.28);
+            color: #ffd7d7;
+            font-size: 0.92rem;
+            line-height: 1.4;
+            opacity: 0;
+            transform: translateY(-8px);
+            transition: opacity 180ms ease, transform 180ms ease;
+            pointer-events: none;
+        }
+
+        .toast.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .good {
+            color: var(--good);
+        }
+
+        .bad {
+            color: var(--danger);
+        }
+
+        @media (max-width: 860px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .module {
+                min-height: 0;
+            }
+
+            .status-strip {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="panel">
+        <div class="noise" aria-hidden="true"></div>
+        <div class="toast" id="toast" aria-live="polite"></div>
+
+        <h1>Volume Adjustment Bureau</h1>
+        <p class="lede">
+            A fully functional volume control engineered to be needlessly adversarial. You can adjust the volume,
+            but only by obeying a rotating set of rules while the dial tries to escape.
+        </p>
+
+        <section class="layout">
+            <div class="module">
+                <p class="meter-label">Current output pressure</p>
+                <div class="volume-readout">
+                    <span class="volume-value" id="volumeValue">50</span>
+                    <span class="volume-suffix">%</span>
+                </div>
+
+                <div class="meter" aria-hidden="true">
+                    <div class="meter-fill" id="meterFill"></div>
+                </div>
+
+                <div class="status-strip">
+                    <div class="status-card">
+                        <span class="status-k">Direction</span>
+                        <span class="status-v" id="directionStatus">Normal</span>
+                    </div>
+                    <div class="status-card">
+                        <span class="status-k">Arming</span>
+                        <span class="status-v" id="armingStatus">Disarmed</span>
+                    </div>
+                    <div class="status-card">
+                        <span class="status-k">Penalty</span>
+                        <span class="status-v" id="penaltyStatus">0 seconds</span>
+                    </div>
+                </div>
+
+                <div class="arena" id="arena">
+                    <div
+                        class="knob"
+                        id="knob"
+                        role="slider"
+                        aria-label="Inconvenient volume knob"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="50"
+                        tabindex="0"
+                    >
+                        <div class="knob-caption">Dial</div>
+                    </div>
+                    <button class="tiny-switch" id="tinySwitch" type="button" aria-label="Tiny precision toggle"></button>
+                </div>
+
+                <div class="panic">
+                    <button class="btn" id="armButton" type="button">Hold To Arm</button>
+                    <button class="btn emergency" id="panicButton" type="button">Emergency Silence?</button>
+                </div>
+
+                <div class="hint-bar" id="hintBar" aria-live="polite">
+                    Hold the arm button, then drag the dial vertically. The direction may or may not be honest.
+                </div>
+            </div>
+
+            <aside class="module rules">
+                <div>
+                    <h2>Operating Rules</h2>
+                    <ol class="rule-list">
+                        <li>You must hold <strong>Hold To Arm</strong> while adjusting.</li>
+                        <li>Every 4 successful changes, the direction reverses.</li>
+                        <li>The dial relocates after each success.</li>
+                        <li>Hovering over the dial makes it dodge your cursor.</li>
+                        <li>Touch the tiny switch to clear a penalty timer.</li>
+                        <li>The emergency button lies most of the time.</li>
+                    </ol>
+                </div>
+
+                <div class="countdown">
+                    <span class="countdown-k">Penalty Lockout</span>
+                    <div class="countdown-v" id="countdownValue">0</div>
+                    <div class="hint-bar" id="subHint">
+                        Penalties freeze the dial. The tiny switch appears somewhere unhelpful after each mistake.
+                    </div>
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <script>
+        const state = {
+            volume: 50,
+            armed: false,
+            reversed: false,
+            successes: 0,
+            penalty: 0,
+            dragActive: false,
+            dragOriginY: 0,
+            volumeAtDragStart: 50,
+            toastTimer: null,
+            lastMove: 0
+        };
+
+        const volumeValue = document.getElementById("volumeValue");
+        const meterFill = document.getElementById("meterFill");
+        const directionStatus = document.getElementById("directionStatus");
+        const armingStatus = document.getElementById("armingStatus");
+        const penaltyStatus = document.getElementById("penaltyStatus");
+        const hintBar = document.getElementById("hintBar");
+        const subHint = document.getElementById("subHint");
+        const knob = document.getElementById("knob");
+        const arena = document.getElementById("arena");
+        const armButton = document.getElementById("armButton");
+        const panicButton = document.getElementById("panicButton");
+        const tinySwitch = document.getElementById("tinySwitch");
+        const countdownValue = document.getElementById("countdownValue");
+        const toast = document.getElementById("toast");
+
+        function clamp(value, min, max) {
+            return Math.min(max, Math.max(min, value));
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add("visible");
+            clearTimeout(state.toastTimer);
+            state.toastTimer = setTimeout(() => {
+                toast.classList.remove("visible");
+            }, 1800);
+        }
+
+        function updateUI() {
+            volumeValue.textContent = state.volume;
+            meterFill.style.width = state.volume + "%";
+            knob.setAttribute("aria-valuenow", String(state.volume));
+            knob.style.setProperty("--needle-rotation", ((state.volume - 50) * 2.4) + "deg");
+            directionStatus.textContent = state.reversed ? "Reversed" : "Normal";
+            directionStatus.className = "status-v " + (state.reversed ? "bad" : "good");
+            armingStatus.textContent = state.armed ? "Armed" : "Disarmed";
+            armingStatus.className = "status-v " + (state.armed ? "good" : "");
+            penaltyStatus.textContent = state.penalty ? state.penalty + " seconds" : "0 seconds";
+            countdownValue.textContent = String(state.penalty);
+            knob.classList.toggle("armed", state.armed);
+        }
+
+        function randomPositionInsideArena(target) {
+            const arenaRect = arena.getBoundingClientRect();
+            const targetRect = target.getBoundingClientRect();
+            const maxX = Math.max(0, arenaRect.width - targetRect.width - 12);
+            const maxY = Math.max(0, arenaRect.height - targetRect.height - 12);
+            const x = 6 + Math.random() * maxX;
+            const y = 6 + Math.random() * maxY;
+            return { x, y };
+        }
+
+        function placeElement(target) {
+            const pos = randomPositionInsideArena(target);
+            target.style.left = pos.x + "px";
+            target.style.top = pos.y + "px";
+            target.style.marginLeft = "0";
+            target.style.marginTop = "0";
+        }
+
+        function nudgeKnobAway(pointerX, pointerY) {
+            const now = Date.now();
+            if (now - state.lastMove < 120) return;
+            state.lastMove = now;
+
+            const arenaRect = arena.getBoundingClientRect();
+            const knobRect = knob.getBoundingClientRect();
+            const centerX = knobRect.left + knobRect.width / 2;
+            const centerY = knobRect.top + knobRect.height / 2;
+            const dx = centerX - pointerX;
+            const dy = centerY - pointerY;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance > 160 || state.dragActive) return;
+
+            const force = clamp((170 - distance) / 170, 0.18, 0.9) * 90;
+            const stepX = dx === 0 ? (Math.random() > 0.5 ? 1 : -1) * force : (dx / distance) * force;
+            const stepY = dy === 0 ? (Math.random() > 0.5 ? 1 : -1) * force : (dy / distance) * force;
+            const nextLeft = clamp(knob.offsetLeft + stepX, 6, arenaRect.width - knob.offsetWidth - 6);
+            const nextTop = clamp(knob.offsetTop + stepY, 6, arenaRect.height - knob.offsetHeight - 6);
+
+            knob.style.left = nextLeft + "px";
+            knob.style.top = nextTop + "px";
+        }
+
+        function applyPenalty(seconds, message) {
+            state.dragActive = false;
+            state.armed = false;
+            state.penalty = Math.max(state.penalty, seconds);
+            updateUI();
+            placeElement(tinySwitch);
+            hintBar.textContent = "Penalty applied. Find the tiny switch, click it, then try again.";
+            if (message) showToast(message);
+        }
+
+        function stepVolume(delta) {
+            if (state.penalty > 0) {
+                showToast("Locked out. Clear the penalty first.");
+                return;
+            }
+
+            if (!state.armed) {
+                applyPenalty(4, "You adjusted without arming the mechanism.");
+                return;
+            }
+
+            const effectiveDelta = state.reversed ? -delta : delta;
+            const next = clamp(state.volume + effectiveDelta, 0, 100);
+            const changed = next !== state.volume;
+
+            state.volume = next;
+
+            if (changed) {
+                state.successes += 1;
+                hintBar.textContent = state.reversed
+                    ? "Direction is currently inverted. Up means down."
+                    : "Direction is currently honest. It will not stay that way.";
+                placeElement(knob);
+                if (state.successes % 4 === 0) {
+                    state.reversed = !state.reversed;
+                    showToast("Calibration drift. Direction has flipped.");
+                }
+            } else {
+                showToast("End stop reached. You suffered for nothing.");
+            }
+
+            updateUI();
+        }
+
+        function startDrag(clientY) {
+            if (state.penalty > 0) {
+                showToast("Penalty lockout active.");
+                return;
+            }
+            state.dragActive = true;
+            state.dragOriginY = clientY;
+            state.volumeAtDragStart = state.volume;
+        }
+
+        function updateDrag(clientY) {
+            if (!state.dragActive) return;
+            const deltaY = state.dragOriginY - clientY;
+            const step = Math.trunc(deltaY / 18);
+            const next = clamp(state.volumeAtDragStart + (state.reversed ? -step : step), 0, 100);
+            state.volume = next;
+            updateUI();
+        }
+
+        function stopDrag() {
+            if (!state.dragActive) return;
+            state.dragActive = false;
+            if (!state.armed) {
+                applyPenalty(3, "The clutch was not held through the full adjustment.");
+                return;
+            }
+
+            state.successes += 1;
+            placeElement(knob);
+            hintBar.textContent = state.reversed
+                ? "You succeeded, but the controls are still reversed."
+                : "You succeeded. The dial has been relocated for fairness.";
+            if (state.successes % 4 === 0) {
+                state.reversed = !state.reversed;
+                showToast("Mechanical misalignment. Direction inverted.");
+            }
+            updateUI();
+        }
+
+        armButton.addEventListener("pointerdown", () => {
+            if (state.penalty > 0) {
+                showToast("Arm circuit disabled during penalty.");
+                return;
+            }
+            state.armed = true;
+            hintBar.textContent = "Armed. Keep holding this while you drag the dial.";
+            updateUI();
+        });
+
+        function disarm() {
+            if (!state.armed) return;
+            state.armed = false;
+            if (state.dragActive) {
+                applyPenalty(3, "You released the arm button too early.");
+                return;
+            }
+            updateUI();
+        }
+
+        armButton.addEventListener("pointerup", disarm);
+        armButton.addEventListener("pointerleave", (event) => {
+            if ((event.buttons & 1) === 1) disarm();
+        });
+        armButton.addEventListener("lostpointercapture", disarm);
+
+        knob.addEventListener("pointerdown", (event) => {
+            event.preventDefault();
+            startDrag(event.clientY);
+            knob.setPointerCapture(event.pointerId);
+        });
+
+        knob.addEventListener("pointermove", (event) => {
+            if (state.dragActive) {
+                updateDrag(event.clientY);
+            }
+        });
+
+        knob.addEventListener("pointerup", () => {
+            stopDrag();
+        });
+
+        knob.addEventListener("pointercancel", () => {
+            stopDrag();
+        });
+
+        knob.addEventListener("wheel", (event) => {
+            event.preventDefault();
+            const delta = event.deltaY < 0 ? 3 : -3;
+            stepVolume(delta);
+        }, { passive: false });
+
+        knob.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowRight") {
+                event.preventDefault();
+                stepVolume(2);
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                stepVolume(-2);
+            }
+        });
+
+        arena.addEventListener("pointermove", (event) => {
+            nudgeKnobAway(event.clientX, event.clientY);
+        });
+
+        tinySwitch.addEventListener("click", () => {
+            if (state.penalty > 0) {
+                state.penalty = 0;
+                hintBar.textContent = "Penalty cleared. The system remains hostile.";
+                showToast("Penalty cleared.");
+                updateUI();
+            } else {
+                state.reversed = !state.reversed;
+                subHint.textContent = "You toggled something unnecessary. The direction may now be worse.";
+                showToast("Unclear subsystem toggled.");
+                updateUI();
+            }
+        });
+
+        panicButton.addEventListener("click", () => {
+            const badOutcome = Math.random() < 0.75;
+            if (badOutcome) {
+                const jump = Math.random() < 0.5 ? 17 : -17;
+                state.volume = clamp(state.volume + jump, 0, 100);
+                state.reversed = !state.reversed;
+                applyPenalty(5, "Emergency silence failed. System destabilized.");
+                return;
+            }
+
+            state.volume = 0;
+            hintBar.textContent = "By some administrative error, it actually muted.";
+            showToast("Unexpected success.");
+            updateUI();
+        });
+
+        setInterval(() => {
+            if (state.penalty > 0) {
+                state.penalty -= 1;
+                updateUI();
+            }
+        }, 1000);
+
+        window.addEventListener("resize", () => {
+            placeElement(knob);
+            placeElement(tinySwitch);
+        });
+
+        placeElement(knob);
+        placeElement(tinySwitch);
+        updateUI();
+    </script>
+</body>
+</html>
